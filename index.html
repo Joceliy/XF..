@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XXXFollow App</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght=400;500;600&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #050505;
+      color: white;
+      overflow: hidden;
+      height: 100vh;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .app-container {
+      height: 100vh;
+      width: 100vw;
+      position: relative;
+      contain: strict;
+    }
+
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+
+    /* TELA DE BLOQUEIO */
+    .lockscreen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: radial-gradient(circle at center, rgba(20, 20, 20, 0.8) 0%, rgba(5, 5, 5, 0.98) 100%);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      z-index: 2000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.4s cubic-bezier(0.25, 1, 0.5, 1), transform 0.4s cubic-bezier(0.25, 1, 0.5, 1), visibility 0.4s;
+      will-change: transform, opacity;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+
+    .lockscreen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translate3d(0, 0, 0) scale(1.03);
+    }
+
+    .lock-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 30px;
+    }
+
+    .lock-icon {
+      width: 50px;
+      height: 50px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      color: #ff0066;
+    }
+
+    .lockscreen h2 {
+      font-size: 1.1rem;
+      font-weight: 500;
+      color: #e0e0e0;
+      letter-spacing: 1px;
+    }
+
+    .pin-dots {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 10px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .dot.active {
+      background: #ff0066;
+      border-color: #ff0066;
+      box-shadow: 0 0 10px rgba(255, 0, 102, 0.5);
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      25% { transform: translate3d(-8px, 0, 0); }
+      75% { transform: translate3d(8px, 0, 0); }
+    }
+    .shake { animation: shake 0.25s ease-in-out; }
+
+    /* TECLADO */
+    .keyboard {
+      display: grid;
+      grid-template-columns: repeat(3, 75px);
+      gap: 15px;
+    }
+
+    .key {
+      width: 75px;
+      height: 75px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 50%;
+      color: white;
+      font-size: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.15s, transform 0.1s;
+    }
+
+    .key:active {
+      background: rgba(255, 0, 102, 0.3);
+      border-color: #ff0066;
+      transform: scale3d(0.92, 0.92, 1);
+    }
+
+    .key.action {
+      font-size: 0.9rem;
+      background: transparent;
+      border: none;
+      color: #666;
+    }
+
+    /* PAINEL DE CONFIGURAÇÕES */
+    .login-panel {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translate3d(-50%, 0, 0);
+      background: rgba(15, 15, 15, 0.95);
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 20px;
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+      z-index: 1000;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+      width: 350px;
+      transition: opacity 0.25s ease;
+      will-change: opacity;
+    }
+
+    .login-panel.show { display: flex; }
+    .login-panel.fade { opacity: 0.15; }
+    .login-panel.fade:hover { opacity: 1; }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding-bottom: 10px;
+    }
+
+    .panel-header h3 { font-size: 0.9rem; color: #eee; }
+    .close-btn { background: transparent; border: none; color: #666; cursor: pointer; font-size: 1.1rem; }
+    .field-group { display: flex; flex-direction: column; gap: 6px; }
+    .field-group label { font-size: 0.7rem; color: #888; text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px; }
+    .input-row { display: flex; gap: 8px; }
+
+    input {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: white;
+      padding: 10px 12px;
+      border-radius: 8px;
+      outline: none;
+      font-family: inherit;
+      font-size: 0.9rem;
+      flex: 1;
+    }
+    input:focus { border-color: #ff0066; }
+
+    button.primary-btn {
+      background: #ff0066;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+    button.primary-btn:hover { background: #cc0052; }
+  </style>
+</head>
+<body>
+
+  <!-- Tela de Bloqueio -->
+  <div class="lockscreen" id="lockscreen">
+    <div class="lock-wrapper" id="lockWrapper">
+      <div class="lock-icon">🔒</div>
+      <h2>Senha de Acesso</h2>
+      
+      <div class="pin-dots" id="pinDots">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+      </div>
+
+      <div class="keyboard">
+        <div class="key" onclick="pressKey('1')">1</div>
+        <div class="key" onclick="pressKey('2')">2</div>
+        <div class="key" onclick="pressKey('3')">3</div>
+        <div class="key" onclick="pressKey('4')">4</div>
+        <div class="key" onclick="pressKey('5')">5</div>
+        <div class="key" onclick="pressKey('6')">6</div>
+        <div class="key" onclick="pressKey('7')">7</div>
+        <div class="key" onclick="pressKey('8')">8</div>
+        <div class="key" onclick="pressKey('9')">9</div>
+        <div class="key action" onclick="clearPin()">Limpar</div>
+        <div class="key" onclick="pressKey('0')">0</div>
+        <div class="key action" onclick="backspacePin()">⌫</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Container Principal -->
+  <div class="app-container">
+    <iframe id="appIframe" src="about:blank" title="XXXFollow" allowfullscreen></iframe>
+  </div>
+
+  <!-- Painel de Ajustes Interno -->
+  <div class="login-panel" id="loginPanel">
+    <div class="panel-header">
+      <h3>Configurações do Painel</h3>
+      <button onclick="hidePanel()" class="close-btn">✕</button>
+    </div>
+
+    <!-- OTIMIZADO: Navegador de Links direto para salvar o último assistido -->
+    <div class="field-group">
+      <label>Vídeo Atual / Link Direto</label>
+      <div class="input-row">
+        <input type="text" id="videoUrlInput" placeholder="Cole o link do vídeo aqui..." />
+        <button onclick="loadAndSaveVideo()" class="primary-btn">Ir e Salvar</button>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label>Dados da Conta</label>
+      <div class="input-row">
+        <input type="text" id="username" placeholder="Usuário ou email" />
+        <button onclick="saveAccount()" class="primary-btn">Salvar</button>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label>Editar Senha do App</label>
+      <div class="input-row">
+        <input type="password" id="newPassword" placeholder="Nova senha (4 números)" maxlength="4" pattern="\d*" inputmode="numeric" />
+        <button onclick="changeAppPassword()" class="primary-btn" style="background: #333;">Alterar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentPin = "";
+    let idleTimer;
+    
+    // Cache de elementos do DOM
+    const lockscreen = document.getElementById('lockscreen');
+    const lockWrapper = document.getElementById('lockWrapper');
+    const dots = document.querySelectorAll('.dot');
+    const loginPanel = document.getElementById('loginPanel');
+    const usernameInput = document.getElementById('username');
+    const newPasswordInput = document.getElementById('newPassword');
+    const videoUrlInput = document.getElementById('videoUrlInput');
+    const appIframe = document.getElementById('appIframe');
+
+    const DEFAULT_URL = "https://www.xxxfollow.com";
+
+    // Inicialização da senha padrão (0000)
+    if (!localStorage.getItem('app_password')) {
+      localStorage.setItem('app_password', '0000');
+    }
+
+    // --- ENTRADA E DIRECIONAMENTO DE VÍDEO ---
+    
+    function initIframe() {
+      // Recupera o último link ou vídeo salvo. Se não houver, usa o link padrão
+      const lastSavedUrl = localStorage.getItem('last_watched_url') || DEFAULT_URL;
+      appIframe.src = lastSavedUrl;
+      videoUrlInput.value = lastSavedUrl;
+    }
+
+    function loadAndSaveVideo() {
+      let url = videoUrlInput.value.trim();
+      if (url) {
+        // Garante formatação básica de link caso o usuário esqueça o https://
+        if (!/^https?:\/\//i.test(url)) {
+          url = 'https://' + url;
+        }
+        localStorage.setItem('last_watched_url', url);
+        appIframe.src = url;
+        hidePanel();
+      }
+    }
+
+    // --- MECÂNICA DA TELA DE BLOQUEIO ---
+
+    function lockApp() {
+      currentPin = "";
+      updateDots();
+      hidePanel();
+      lockscreen.classList.remove('hidden');
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') lockApp();
+    });
+
+    function resetIdleTimer() {
+      clearTimeout(idleTimer);
+      if (lockscreen.classList.contains('hidden')) {
+        idleTimer = setTimeout(lockApp, 60000); // 1 minuto
+      }
+    }
+
+    const passiveOpt = { passive: true };
+    ['mousemove', 'mousedown', 'touchstart', 'keydown'].forEach(evt => {
+      window.addEventListener(evt, resetIdleTimer, passiveOpt);
+    });
+
+    // --- CONTROLES DE PIN ---
+
+    function pressKey(num) {
+      if (currentPin.length < 4) {
+        currentPin += num;
+        updateDots();
+        if (currentPin.length === 4) {
+          queueMicrotask(verifyPin);
+        }
+      }
+    }
+
+    function backspacePin() {
+      currentPin = currentPin.slice(0, -1);
+      updateDots();
+    }
+
+    function clearPin() {
+      currentPin = "";
+      updateDots();
+    }
+
+    function updateDots() {
+      const len = currentPin.length;
+      for (let i = 0; i < 4; i++) {
+        dots[i].classList.toggle('active', i < len);
+      }
+    }
+
+    function verifyPin() {
+      if (currentPin === localStorage.getItem('app_password')) {
+        lockscreen.classList.add('hidden');
+        resetIdleTimer();
+        loadSavedAccount();
+      } else {
+        lockWrapper.classList.add('shake');
+        setTimeout(() => { lockWrapper.classList.remove('shake'); }, 250);
+        clearPin();
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      const key = e.key;
+      if (!lockscreen.classList.contains('hidden')) {
+        if (key >= '0' && key <= '9') pressKey(key);
+        else if (key === 'Backspace') backspacePin();
+        else if (key === 'Escape') clearPin();
+      } else if (e.altKey && key.toLowerCase() === 'l') { 
+        e.preventDefault();
+        loginPanel.classList.remove('fade');
+        loginPanel.classList.toggle('show');
+      }
+    });
+
+    // --- CONFIGURAÇÕES GERAIS ---
+
+    function loadSavedAccount() {
+      const savedUser = localStorage.getItem('xxxfollow_username');
+      if (savedUser) {
+        usernameInput.value = savedUser;
+        loginPanel.classList.add('show');
+        setTimeout(() => {
+          if(loginPanel.classList.contains('show')) loginPanel.classList.add('fade');
+        }, 4000);
+      } else {
+        loginPanel.classList.add('show');
+      }
+    }
+
+    function saveAccount() {
+      const username = usernameInput.value.trim();
+      if (username) {
+        localStorage.setItem('xxxfollow_username', username);
+        loginPanel.classList.remove('show', 'fade');
+      }
+    }
+
+    function changeAppPassword() {
+      const newPass = newPasswordInput.value.trim();
+      if (/^\d{4}$/.test(newPass)) {
+        localStorage.setItem('app_password', newPass);
+        alert(`Senha alterada! Nova senha: ${newPass}`);
+        newPasswordInput.value = '';
+        hidePanel();
+      } else {
+        alert("Digite exatamente 4 números.");
+      }
+    }
+
+    function hidePanel() { loginPanel.classList.remove('show', 'fade'); }
+
+    window.onload = () => { 
+      resetIdleTimer(); 
+      initIframe(); // Carrega o último link guardado assim que o app inicia
+    };
+  </script>
+
+</body>
+</html>
